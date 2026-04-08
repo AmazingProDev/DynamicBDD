@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Geo Spatial Dynamic Filter</title>
+  
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  
+  <!-- Custom Fonts (Google Fonts) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- CSS -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <div id="app">
+    <!-- Map Container -->
+    <div id="map"></div>
+
+    <!-- Sidebar overlay -->
+    <div class="sidebar glass-panel">
+      <header>
+        <h1>Dynamic Filter</h1>
+        <p>Upload Excel, plot sites, and filter dynamically.</p>
+      </header>
+      
+      <div class="control-group">
+        <label for="excelUpload" class="custom-file-upload">
+          Upload Excel File
+        </label>
+        <input type="file" id="excelUpload" accept=".xlsx, .xls, .csv">
+        <div id="file-name" class="file-name"></div>
+      </div>
+
+      <!-- Mapping Fields Configuration -->
+      <div id="mapping-config" class="control-group hidden">
+        <h3>Map Columns</h3>
+        <p class="hint">Verify columns for plotting.</p>
+        <div class="mapping-fields">
+          <div class="field">
+            <label>Latitude:</label>
+            <select id="lat-select"></select>
+          </div>
+          <div class="field">
+            <label>Longitude:</label>
+            <select id="lon-select"></select>
+          </div>
+          <div class="field">
+            <label>Azimuth (deg):</label>
+            <select id="azimuth-select"><option value="">-- None (Points) --</option></select>
+          </div>
+          <div class="field" style="display:flex; flex-direction:row; gap:10px;">
+            <div style="flex:1;">
+               <label>Radius (m):</label>
+               <input type="number" id="radius-input" value="150" min="10" step="10" style="padding:8px;">
+            </div>
+            <div style="flex:1;">
+               <label>Beamwidth (°):</label>
+               <input type="number" id="beamwidth-input" value="40" min="10" max="360" step="5" style="padding:8px;">
+            </div>
+          </div>
+          <div class="field" style="display:flex; flex-direction:row; gap:10px;">
+            <div style="flex:1;">
+               <label>Opacity (0-1):</label>
+               <input type="number" id="opacity-input" value="1" min="0" max="1" step="0.1" style="padding:8px;">
+            </div>
+            <div style="flex:1;">
+               <label>Dot Radius (px):</label>
+               <input type="number" id="dot-size-input" value="5" min="1" max="20" step="1" style="padding:8px;">
+            </div>
+          </div>
+          <div class="field">
+            <label style="display:flex; align-items:center; gap: 6px; cursor:pointer;">
+              <input type="checkbox" id="render-dots-only" checked>
+              Render as Simple Dots Only
+            </label>
+          </div>
+        </div>
+        <button id="plot-btn" class="primary-btn">Plot Map</button>
+      </div>
+
+      <!-- Filter Controls -->
+      <div id="filter-controls" class="control-group hidden">
+        <h3>Dynamic Filter</h3>
+        <div class="field">
+          <label>Select Dimension to filter:</label>
+          <select id="filter-header-select">
+            <option value="">-- Select a Header --</option>
+          </select>
+        </div>
+
+        <div id="filter-values-container" class="hidden">
+          <div class="filter-actions">
+            <!-- Select All / Deselect All -->
+            <button id="btn-select-all" class="secondary-btn">Select All</button>
+            <button id="btn-deselect-all" class="secondary-btn">Deselect All</button>
+          </div>
+          <!-- Search box for filter values -->
+          <input type="text" id="filter-search" placeholder="Search values..." class="search-input">
+          
+          <div id="values-list" class="values-list">
+            <!-- Checkboxes will be dynamically added here -->
+          </div>
+          
+          <button id="apply-filter-btn" class="primary-btn">Apply Filter</button>
+        </div>
+      </div>
+      
+      <!-- Stats -->
+      <div id="stats" class="stats hidden" style="margin-bottom: 20px;">
+        <div>Total Found: <span id="stat-total">0</span></div>
+        <div>Visible: <span id="stat-visible">0</span></div>
+      </div>
+
+      <!-- Export Controls -->
+      <div id="export-controls" class="control-group hidden">
+        <h3 style="margin-bottom: 0px;">Export Data</h3>
+        <div style="display:flex; flex-direction: column; gap: 8px;">
+          <div style="display:flex; gap: 8px;">
+            <button id="export-filtered-btn" class="secondary-btn" style="flex:1;">Filtered KMZ</button>
+            <button id="export-all-btn" class="secondary-btn" style="flex:1;">All KMZ</button>
+          </div>
+          <button id="export-sites-btn" class="secondary-btn" style="width:100%; border-color: #3b82f6;">Export Sites Only KMZ (Dots)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Plugin for nice sectors (optional, we can draw them ourselves using polygon math, Leaflet-semicircle is nice, but I'll use standard polygons) -->
+  
+  <!-- SheetJS -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  
+  <!-- JSZip for KMZ compression -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+  <!-- JS -->
+  <script src="app.js"></script>
+</body>
+</html>
