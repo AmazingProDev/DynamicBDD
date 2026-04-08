@@ -3,60 +3,61 @@ import geopandas as gpd
 from shapely.geometry import Point, Polygon
 import json
 
-def main():
-    # Read Excel file
-    print("Reading BDD.xlsx...")
-    df = pd.read_excel('BDD.xlsx')
-    
-    # Drop rows without Lat and Lon
-    df = df.dropna(subset=['Lat', 'Lon', 'RNC'])
-    
-    # Optional: clean up coordinates if any string forms
-    df['Lat'] = pd.to_numeric(df['Lat'], errors='coerce')
-    df['Lon'] = pd.to_numeric(df['Lon'], errors='coerce')
-    df = df.dropna(subset=['Lat', 'Lon'])
-
-    print("Generating Convex Hulls by RNC...")
-    # Dictionary to store polygons
+def generate_boundaries(df, col_name, output_file):
+    print(f"Generating Convex Hulls by {col_name}...")
     features = []
     
-    # Group by RNC
-    grouped = df.groupby('RNC')
-    for rnc, group in grouped:
-        # Create points
+    # Drop rows without Lat, Lon, or the grouping column
+    valid_df = df.dropna(subset=['Lat', 'Lon', col_name])
+    
+    grouped = valid_df.groupby(col_name)
+    for name, group in grouped:
         points = [Point(xy) for xy in zip(group.Lon, group.Lat)]
         
         if len(points) < 3:
-            print(f"Skipping {rnc} - not enough points ({len(points)}) to form a polygon")
+            print(f"Skipping {name} - not enough points ({len(points)}) to form a polygon")
             continue
             
-        # Create a MultiPoint and get convex hull
         g = gpd.GeoSeries(points)
-        hull = g.unary_union.convex_hull
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore', DeprecationWarning)
+            # Use union_all() if available, else fallback to unary_union
+            if hasattr(g, 'union_all'):
+                hull = g.union_all().convex_hull
+            else:
+                hull = g.unary_union.convex_hull
         
-        # If the result is a Polygon (which it usually is for >=3 distinct points)
         if isinstance(hull, Polygon):
             features.append({
                 "type": "Feature",
                 "properties": {
-                    "RNC": str(rnc)
+                    col_name: str(name)
                 },
                 "geometry": json.loads(gpd.GeoSeries([hull]).to_json())['features'][0]['geometry']
             })
         else:
-            print(f"Skipping {rnc} - convex hull did not yield a polygon (points might be collinear)")
+            print(f"Skipping {name} - convex hull did not yield a polygon (points might be collinear)")
             
-    # Create GeoJSON FeatureCollection
     geojson = {
         "type": "FeatureCollection",
         "features": features
     }
     
-    print("Writing to rnc_boundaries.geojson...")
-    with open('rnc_boundaries.geojson', 'w') as f:
+    print(f"Writing to {output_file}...")
+    with open(output_file, 'w') as f:
         json.dump(geojson, f, indent=2)
-        
-    print("Done!")
+    print(f"Done for {col_name}!")
+
+def main():
+    print("Reading BDD.xlsx...")
+    df = pd.read_excel('BDD.xlsx')
+    
+    df['Lat'] = pd.to_numeric(df['Lat'], errors='coerce')
+    df['Lon'] = pd.to_numeric(df['Lon'], errors='coerce')
+    
+    generate_boundaries(df, 'RNC', 'rnc_boundaries.geojson')
+    generate_boundaries(df, 'LAC', 'lac_boundaries.geojson')
 
 if __name__ == '__main__':
     main()

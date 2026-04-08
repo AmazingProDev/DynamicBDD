@@ -6,6 +6,8 @@ let headers = [];
 let plottedLayers = []; // To keep track of layers for filtering [{layer: L.Layer, data: RowObject}]
 let rncGeoJsonLayer = null;
 let rncLayerGroup = null;
+let lacGeoJsonLayer = null;
+let lacLayerGroup = null;
 let initialPlotDone = false;
 let currentFilterConfig = {
   header: null,
@@ -60,6 +62,7 @@ function initMap() {
 
   layerGroup = L.layerGroup().addTo(map);
   rncLayerGroup = L.layerGroup().addTo(map);
+  lacLayerGroup = L.layerGroup().addTo(map);
 }
 
 function setupEventListeners() {
@@ -102,6 +105,7 @@ function setupEventListeners() {
 
   // RNC Layers
   document.getElementById('toggle-rnc-layer').addEventListener('change', handleRncLayerToggle);
+  document.getElementById('toggle-lac-layer').addEventListener('change', handleLacLayerToggle);
 }
 
 async function handleRncLayerToggle(e) {
@@ -140,6 +144,46 @@ async function handleRncLayerToggle(e) {
   } else {
     if (rncGeoJsonLayer && rncLayerGroup.hasLayer(rncGeoJsonLayer)) {
       rncLayerGroup.removeLayer(rncGeoJsonLayer);
+    }
+  }
+}
+
+async function handleLacLayerToggle(e) {
+  if (e.target.checked) {
+    if (!lacGeoJsonLayer) {
+      try {
+        const response = await fetch('lac_boundaries.geojson');
+        const data = await response.json();
+        lacGeoJsonLayer = L.geoJSON(data, {
+          style: function(feature) {
+             let pColor = '#ef4444'; // Default Red
+             const header = document.getElementById('filter-header-select').value;
+             if (header && feature.properties && feature.properties.LAC && valueColors[feature.properties.LAC]) {
+                 pColor = valueColors[feature.properties.LAC];
+             }
+             return {
+               color: pColor,
+               weight: 2,
+               fillOpacity: 0.1
+             };
+          },
+          onEachFeature: function(feature, layer) {
+             if (feature.properties && feature.properties.LAC) {
+                layer.bindTooltip(`<strong>LAC Zone:</strong> ${feature.properties.LAC}`, { sticky: true, className: 'custom-tooltip' });
+             }
+          }
+        });
+      } catch (err) {
+        console.error("Error loading LAC GeoJSON:", err);
+        alert("Could not load LAC boundaries. Make sure 'lac_boundaries.geojson' is in the root directory.");
+        e.target.checked = false;
+        return;
+      }
+    }
+    lacGeoJsonLayer.addTo(lacLayerGroup);
+  } else {
+    if (lacGeoJsonLayer && lacLayerGroup.hasLayer(lacGeoJsonLayer)) {
+      lacLayerGroup.removeLayer(lacGeoJsonLayer);
     }
   }
 }
@@ -538,6 +582,22 @@ function recolorLayers() {
       let rncName = layer.feature.properties.RNC;
       if (header && rncName && valueColors[rncName]) {
         pColor = valueColors[rncName];
+      }
+      if (layer.setStyle) {
+        layer.setStyle({
+          color: pColor,
+          fillColor: pColor
+        });
+      }
+    });
+  }
+
+  if (lacGeoJsonLayer) {
+    lacGeoJsonLayer.eachLayer(layer => {
+      let pColor = '#ef4444'; // Default Red
+      let lacName = layer.feature.properties.LAC;
+      if (header && lacName && valueColors[lacName]) {
+        pColor = valueColors[lacName];
       }
       if (layer.setStyle) {
         layer.setStyle({
