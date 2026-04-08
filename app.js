@@ -4,6 +4,8 @@ let layerGroup;
 let parsedData = [];
 let headers = [];
 let plottedLayers = []; // To keep track of layers for filtering [{layer: L.Layer, data: RowObject}]
+let rncGeoJsonLayer = null;
+let rncLayerGroup = null;
 let initialPlotDone = false;
 let currentFilterConfig = {
   header: null,
@@ -57,6 +59,7 @@ function initMap() {
   L.control.layers(baseMaps, null, { position: 'topright' }).addTo(map);
 
   layerGroup = L.layerGroup().addTo(map);
+  rncLayerGroup = L.layerGroup().addTo(map);
 }
 
 function setupEventListeners() {
@@ -96,6 +99,49 @@ function setupEventListeners() {
   document.getElementById('export-filtered-btn').addEventListener('click', () => exportKML(true));
   document.getElementById('export-all-btn').addEventListener('click', () => exportKML(false));
   document.getElementById('export-sites-btn').addEventListener('click', () => exportSitesKML());
+
+  // RNC Layers
+  document.getElementById('toggle-rnc-layer').addEventListener('change', handleRncLayerToggle);
+}
+
+async function handleRncLayerToggle(e) {
+  if (e.target.checked) {
+    if (!rncGeoJsonLayer) {
+      try {
+        const response = await fetch('rnc_boundaries.geojson');
+        const data = await response.json();
+        rncGeoJsonLayer = L.geoJSON(data, {
+          style: function(feature) {
+             let pColor = '#eab308'; // Default Amber
+             const header = document.getElementById('filter-header-select').value;
+             if (header && feature.properties && feature.properties.RNC && valueColors[feature.properties.RNC]) {
+                 pColor = valueColors[feature.properties.RNC];
+             }
+             return {
+               color: pColor,
+               weight: 2,
+               fillOpacity: 0.1
+             };
+          },
+          onEachFeature: function(feature, layer) {
+             if (feature.properties && feature.properties.RNC) {
+                layer.bindTooltip(`<strong>RNC Zone:</strong> ${feature.properties.RNC}`, { sticky: true, className: 'custom-tooltip' });
+             }
+          }
+        });
+      } catch (err) {
+        console.error("Error loading RNC GeoJSON:", err);
+        alert("Could not load RNC boundaries. Make sure 'rnc_boundaries.geojson' is in the root directory.");
+        e.target.checked = false;
+        return;
+      }
+    }
+    rncGeoJsonLayer.addTo(rncLayerGroup);
+  } else {
+    if (rncGeoJsonLayer && rncLayerGroup.hasLayer(rncGeoJsonLayer)) {
+      rncLayerGroup.removeLayer(rncGeoJsonLayer);
+    }
+  }
 }
 
 function handleFileUpload(e) {
@@ -485,6 +531,22 @@ function recolorLayers() {
       });
     }
   });
+
+  if (rncGeoJsonLayer) {
+    rncGeoJsonLayer.eachLayer(layer => {
+      let pColor = '#eab308';
+      let rncName = layer.feature.properties.RNC;
+      if (header && rncName && valueColors[rncName]) {
+        pColor = valueColors[rncName];
+      }
+      if (layer.setStyle) {
+        layer.setStyle({
+          color: pColor,
+          fillColor: pColor
+        });
+      }
+    });
+  }
 }
 
 // KML Processing Pipeline
